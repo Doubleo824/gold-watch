@@ -6,8 +6,8 @@
       "targetPrice": 4.5,
       "enabled": true,
       "note": "澳元兑人民币跌破 4.5 时提醒",
-      "triggeredAt": "2026-11-29T10:30:18.721Z",
-      "triggeredPrice": 4.4263
+      "triggeredAt": "2026-11-30T10:35:20.582Z",
+      "triggeredPrice": 4.3984
     },
     {
       "id": "aud-high",
