@@ -6,8 +6,8 @@
       "targetPrice": 800,
       "enabled": true,
       "note": "国内金价跌破 800 元/克时提醒",
-      "triggeredAt": "2026-12-18T17:55:34.662Z",
-      "triggeredPrice": 787
+      "triggeredAt": "2026-12-19T18:00:34.121Z",
+      "triggeredPrice": 792
     },
     {
       "id": "a2",
