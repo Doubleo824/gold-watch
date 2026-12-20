@@ -11,6 +11,13 @@
 
 不需要服务器、域名、备案。
 
+当前生效的阈值：
+
+| 标的 | 低价提醒 | 高价提醒 |
+|------|---------|---------|
+| 金价 Au99.99 | 跌破 700 元/克 | 涨破 1000 元/克 |
+| 澳元兑人民币 | 跌破 4.35 | 涨破 4.85 |
+
 ## 监控对象
 
 - **金价**：新浪财经公开接口（`gds_AU9999`）
@@ -81,9 +88,9 @@ git push
     {
       "id": "aud-low",
       "direction": "down",
-      "targetPrice": 4.5,
+      "targetPrice": 4.35,
       "enabled": true,
-      "note": "澳元兑人民币跌破 4.5 时提醒",
+      "note": "澳元兑人民币跌破 4.35 时提醒",
       "triggeredAt": null
     }
   ]
@@ -150,10 +157,10 @@ git push
 
 | 凭证 | 存放位置 | 到期时间 | 失效表现 |
 |------|---------|---------|---------|
-| GitHub 令牌 | 腾讯云函数环境变量 `GH_TOKEN` | **2027-02-12** | 云函数返回 401，Actions 完全不再运行 |
+| GitHub 细粒度令牌（当前为 `cron-trigger-3`） | 腾讯云函数环境变量 `GH_TOKEN` | 以 GitHub 令牌列表显示为准 | 云函数返回 401，Actions 完全不再运行 |
 | QQ 邮箱授权码 | GitHub Secrets 的 `SMTP_PASS` | 无固定期限 | Actions 报 `Invalid login`，不发送邮件 |
 
-### 令牌过期后怎么换（2027-02-12 之前做一次）
+### 令牌过期后怎么换
 
 **1. 生成新令牌**
 
@@ -163,10 +170,19 @@ git push
 |------|------|
 | Token name | `cron-trigger-新日期`（随便起，别和旧的重复） |
 | Expiration | 选最长（约 1 年） |
-| Repository access | Only select repositories → 勾选 `gold-watch` |
-| Permissions | 点 `+ Add permissions` → 找 **Actions** → 选 **Read and write** → Add permissions |
+| Repository access | Only select repositories → 勾选 `gold-watch`（**不要选「公共存储库」**，那是只读的） |
+| Permissions | 点 `+ Add permissions`，逐个添加下面两条 |
+
+需要两个权限，缺一不可：
+
+| 权限 | 值 | 用途 |
+|------|-----|------|
+| `Contents` | Read and write | 推送代码（少这个会报 403） |
+| `Actions` | Read and write | 触发工作流（云函数调用需要） |
 
 拉到底部点 **Generate token**，复制 `github_pat_` 开头那串（**只显示一次**，先存到备忘录）。
+
+> 细粒度令牌长度约 93 个字符，可用 `read -rs GH && echo ${#GH}` 检查是否复制完整。
 
 **2. 更新腾讯云**
 
@@ -181,6 +197,25 @@ git push
 ```
 
 看到 `204` 就说明换好了。最后回 GitHub 令牌列表把旧令牌 **Delete** 掉。
+
+### 手动推送代码时怎么认证
+
+细粒度令牌不在系统钥匙串里，直接 `git push` 会提示输入密码。两种方式：
+
+```bash
+# 方式一：交互输入（Username 填 GitHub 用户名，Password 粘贴令牌）
+git push
+
+# 方式二：从环境变量读令牌，避免反复输入
+read -rs GH && echo "读到 ${#GH} 个字符"
+git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "$GH" | base64)" push
+```
+
+若本机代理未开启，直连 GitHub 可能超时；代理端口为 7897 时加两个参数：
+
+```bash
+git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 push
+```
 
 ### QQ 授权码失效后怎么换
 
@@ -202,8 +237,18 @@ Actions 页手动跑一次任一模，看日志是否出现 `已发送提醒邮�
 |------|------|------|
 | Actions 完全没有新运行 | 腾讯云定时器未运行 / 令牌失效 | 云函数「测试」看返回码 |
 | 云函数返回 `401` | 令牌无效、过期、复制不全 | 按上面「令牌过期后怎么换」重做 |
-| 云函数返回 `403` | 令牌缺少 Actions 写权限 | 重新生成，勾选 Actions: Read and write |
+| 云函数返回 `403` | 令牌缺少 `Actions` 权限，或仓库访问选了「公共存储库」（只读） | 重新生成，选「仅选择存储库 → gold-watch」并加 Actions: Read and write |
 | 云函数返回 `404` | 令牌没授权 `gold-watch` 仓库 | 重新生成，Repository access 勾上仓库 |
 | Actions 成功但没收到邮件 | 授权码失效或进了垃圾箱 | 检查 `SMTP_PASS`，翻垃圾邮件 |
 | 邮件延迟很久 | 腾讯云定时器被暂停 | 控制台确认触发器为「启用」状态 |
-| 配置文件出现冲突标记 `<<<<<<<` | 两个工作流同时提交 | 手工保留正确内容后提交 |
+| 配置文件出现冲突标记 `<<<<<<<` | 机器人回写状态与手动提交撞车 | 保留新的 `targetPrice`，把 `triggeredAt` 改成 `null` 后 `git add` + `git rebase --continue` |
+
+## 迁移记录
+
+| 时间 | 事件 |
+|------|------|
+| 2026-11 | 初版上线，云函数跑在旧腾讯云账号 |
+| 2026-12-20 | 迁移到新腾讯云账号（`gold-watch-trigger`，上海地域，Nodejs 18.15，每 5 分钟）。旧账号因无法登录无法删除函数，通过删除旧令牌 `cron-trigger-2` 使其失效（调用返回 401） |
+| 2026-12-20 | 阈值调整为金价 700/1000、澳元 4.35/4.85 |
+
+旧令牌 `cron-trigger-2`、`gold-watch`、`gold-watch-workflow` 均已删除，当前只保留 `cron-trigger-3`。
