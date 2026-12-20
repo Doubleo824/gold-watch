@@ -3,11 +3,10 @@
     {
       "id": "a1",
       "direction": "down",
-      "targetPrice": 800,
+      "targetPrice": 700,
       "enabled": true,
-      "note": "国内金价跌破 800 元/克时提醒",
-      "triggeredAt": "2026-12-19T18:00:34.121Z",
-      "triggeredPrice": 792
+      "note": "国内金价跌破 700 元/克时提醒",
+      "triggeredAt": null
     },
     {
       "id": "a2",
